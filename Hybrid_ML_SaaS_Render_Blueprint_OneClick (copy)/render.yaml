@@ -1,0 +1,92 @@
+services:
+  - type: web
+    name: solar-ml-backend
+    runtime: docker
+    plan: starter
+    region: oregon
+    dockerContext: backend_bundle/solar-saas/backend
+    dockerfilePath: backend_bundle/solar-saas/backend/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: solar-ml-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: solar-ml-redis
+          type: keyvalue
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: solar-ml-redis
+          type: keyvalue
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: solar-ml-redis
+          type: keyvalue
+          property: connectionString
+      - key: SECRET_KEY
+        sync: false
+
+  - type: worker
+    name: solar-ml-worker
+    runtime: docker
+    plan: starter
+    region: oregon
+    dockerContext: backend_bundle/solar-saas/backend
+    dockerfilePath: backend_bundle/solar-saas/backend/Dockerfile
+    dockerCommand: celery -A app.worker worker --loglevel=info
+    envVars:
+      - key: ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: solar-ml-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: solar-ml-redis
+          type: keyvalue
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: solar-ml-redis
+          type: keyvalue
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: solar-ml-redis
+          type: keyvalue
+          property: connectionString
+      - key: SECRET_KEY
+        sync: false
+
+  - type: web
+    name: solar-ml-frontend
+    runtime: node
+    plan: starter
+    region: oregon
+    rootDir: frontend_bundle/solar-saas-nextjs-dashboard-ui/solar-saas-frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      # Point this to your backend public URL after first deploy, e.g. https://solar-ml-backend.onrender.com
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+
+  - type: keyvalue
+    name: solar-ml-redis
+    plan: starter
+    region: oregon
+    ipAllowList:
+      - source: 0.0.0.0/0
+        description: everywhere
+
+databases:
+  - name: solar-ml-db
+    plan: starter
+    region: oregon
